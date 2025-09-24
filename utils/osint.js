@@ -14,6 +14,36 @@ class OSINTSearcher {
   }
 
   /**
+   * Check if Sherlock is properly installed and accessible
+   * @returns {Promise<boolean>} True if Sherlock is accessible
+   */
+  async checkSherlockAvailability() {
+    try {
+      const testProcess = spawn('python', ['-c', 'import sherlock_project; print("OK")'], {
+        cwd: this.sherlockPath,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      
+      return new Promise((resolve) => {
+        let output = '';
+        testProcess.stdout.on('data', (data) => {
+          output += data.toString();
+        });
+        
+        testProcess.on('close', (code) => {
+          resolve(code === 0 && output.includes('OK'));
+        });
+        
+        testProcess.on('error', () => {
+          resolve(false);
+        });
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Search for username across multiple platforms using Sherlock
    * @param {string} username - The username to search for
    * @param {Object} options - Search options
@@ -33,6 +63,17 @@ class OSINTSearcher {
       return {
         success: false,
         error: 'Invalid username format',
+        username: cleanUsername,
+        results: []
+      };
+    }
+
+    // Check if Sherlock is available before attempting search
+    const isSherlockAvailable = await this.checkSherlockAvailability();
+    if (!isSherlockAvailable) {
+      return {
+        success: false,
+        error: 'Sherlock OSINT tool is not properly installed or accessible',
         username: cleanUsername,
         results: []
       };
@@ -129,7 +170,7 @@ class OSINTSearcher {
       }
       
       const sherlock = spawn('python', args, {
-        cwd: process.cwd(),
+        cwd: this.sherlockPath,
         stdio: ['ignore', 'pipe', 'pipe']
       });
       

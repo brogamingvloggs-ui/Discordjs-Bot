@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, ChannelType, EmbedBuilder } = require('discord.js');
+const { OSINTSearcher } = require('../utils/osint');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -85,15 +86,57 @@ module.exports = {
         ]);
       }
 
-      // Create thread in forum channel with initial message
+      // Perform OSINT username search
+      console.log(`Starting OSINT search for username: ${user.username}`);
+      const osintSearcher = new OSINTSearcher();
+      const embeds = [embed]; // Start with the user archive embed
+      
+      try {
+        // Update user about OSINT search in progress
+        await interaction.editReply(`🔍 Archiving ${user.tag} and performing OSINT username search...`);
+        
+        const osintResult = await osintSearcher.searchUsername(user.username, {
+          timeout: 25, // Reduced timeout for better UX
+          maxResults: 15
+        });
+        
+        // Create OSINT embed
+        const osintEmbedData = osintSearcher.formatForDiscord(osintResult, 10);
+        const osintEmbed = new EmbedBuilder()
+          .setTitle(osintEmbedData.title)
+          .setDescription(osintEmbedData.description)
+          .setColor(osintEmbedData.color)
+          .addFields(osintEmbedData.fields);
+          
+        if (osintEmbedData.footer) {
+          osintEmbed.setFooter(osintEmbedData.footer);
+        }
+        
+        embeds.push(osintEmbed);
+        
+        console.log(`OSINT search completed for ${user.username}: ${osintResult.totalFound || 0} platforms found`);
+      } catch (osintError) {
+        console.error('OSINT search failed:', osintError);
+        // Create error embed
+        const errorEmbed = new EmbedBuilder()
+          .setTitle('🔍 OSINT Search Failed')
+          .setDescription(`Could not perform username search for **${user.username}**`)
+          .setColor(0xFF4444)
+          .addFields([
+            { name: 'Error', value: osintError.message || 'Unknown error occurred', inline: false }
+          ]);
+        embeds.push(errorEmbed);
+      }
+      
+      // Create thread in forum channel with all embeds
       const thread = await forumChannel.threads.create({
         name: threadTitle,
         autoArchiveDuration: 1440,
-        reason: `Archiving user ${user.tag}`,
-        message: { embeds: [embed] }
+        reason: `Archiving user ${user.tag} with OSINT search`,
+        message: { embeds }
       });
 
-      await interaction.editReply(`✅ Archived ${user.tag} in thread: **${thread.name}**`);
+      await interaction.editReply(`✅ Archived ${user.tag} with OSINT search results in thread: **${thread.name}**`);
     } catch (error) {
       console.error('Archive command error:', error);
       if (interaction.deferred) {
