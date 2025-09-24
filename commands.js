@@ -1,7 +1,7 @@
 const { Collection } = require('discord.js');
 const fs = require('fs/promises');
 const { REST } = require('@discordjs/rest');
-const { Routes } = require('discord-api-types/v9');
+const { Routes } = require('discord-api-types/v10');
 
 /**
  * Handles slash commands
@@ -27,7 +27,7 @@ class Commands {
       console.log(`Loaded command ${file}`);
     }
 
-    const rest = new REST({ version: '9' }).setToken(this.app.token);
+    const rest = new REST({ version: '10' }).setToken(this.app.token);
 
     try {
       console.log('Refreshing global commands');
@@ -48,7 +48,7 @@ class Commands {
    */
   listen() {
     this.app.client.on('interactionCreate', interaction => {
-      if (!interaction.isCommand()) return;
+      if (!interaction.isChatInputCommand()) return;
 
       if (this.cache.has(interaction.commandName)) {
         this.cache.get(interaction.commandName)?.execute(this.app, interaction);

@@ -1,4 +1,4 @@
-const { Client, Intents } = require('discord.js');
+const { Client, GatewayIntentBits, Partials, Events } = require('discord.js');
 const Commands = require('./commands.js');
 
 /**
@@ -14,9 +14,10 @@ class App {
       // Intents define what events your bot receives
       // https://discordjs.guide/popular-topics/intents.html
       intents: [
-        Intents.FLAGS.GUILDS,
-        Intents.FLAGS.GUILD_MESSAGES
-      ]
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMessages
+      ],
+      partials: [Partials.User, Partials.GuildMember]
     });
 
     this.commands = new Commands(this);
@@ -28,7 +29,7 @@ class App {
   async start() {
     await this.commands.load();
 
-    this.client.on('ready', () => {
+    this.client.once(Events.ClientReady, () => {
       console.log('Bot started');
       this.commands.listen();
     });

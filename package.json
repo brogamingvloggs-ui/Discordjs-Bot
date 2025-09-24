@@ -7,9 +7,9 @@
     "start": "node ."
   },
   "dependencies": {
-    "@discordjs/builders": "^0.13.0",
-    "@discordjs/rest": "^0.4.1",
-    "discord.js": "^13.7.0",
+    "@discordjs/rest": "^2.6.0",
+    "discord-api-types": "^0.37.120",
+    "discord.js": "^14.22.1",
     "fs": "^0.0.1-security"
   }
 }
