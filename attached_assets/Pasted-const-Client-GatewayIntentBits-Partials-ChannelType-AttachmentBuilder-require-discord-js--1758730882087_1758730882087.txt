@@ -1,0 +1,101 @@
+const { Client, GatewayIntentBits, Partials, ChannelType, AttachmentBuilder } = require('discord.js');
+require('dotenv').config();
+
+const client = new Client({
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMembers,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent
+    ],
+    partials: [Partials.User, Partials.GuildMember]
+});
+
+const FORUM_CHANNEL_ID = process.env.FORUM_CHANNEL_ID;
+
+client.once('ready', () => {
+    console.log(`Logged in as ${client.user.tag}`);
+});
+
+client.on('messageCreate', async (message) => {
+    if (message.author.bot) return;
+
+    if (message.content.startsWith('!archive')) {
+        const args = message.content.split(' ');
+        const userId = args[1];
+
+        if (!userId) return message.reply('Please provide a user ID.');
+
+        try {
+            const guild = message.guild;
+
+            // Fetch user globally
+            const user = await client.users.fetch(userId);
+            if (!user) return message.reply('User not found.');
+
+            // Fetch guild member if exists
+            let member;
+            try {
+                member = await guild.members.fetch(userId);
+            } catch {
+                member = null;
+            }
+
+            // Prepare thread title
+            const threadTitle = `${user.username}#${user.discriminator} (${user.id})`;
+
+            // Forum channel
+            const forumChannel = guild.channels.cache.get(FORUM_CHANNEL_ID);
+            if (!forumChannel || forumChannel.type !== ChannelType.GuildForum)
+                return message.reply('Forum channel not found or invalid.');
+
+            // Fetch avatar & banner URLs
+            const avatarURL = user.displayAvatarURL({ format: 'png', size: 512 });
+            const bannerURL = user.bannerURL({ format: 'png', size: 512 });
+
+            // Create attachment for avatar
+            const avatarAttachment = new AttachmentBuilder(avatarURL, { name: 'avatar.png' });
+
+            // Create thread
+            const thread = await forumChannel.threads.create({
+                name: threadTitle,
+                autoArchiveDuration: 1440,
+                type: ChannelType.PublicThread,
+                reason: `Archiving user ${user.tag}`,
+            });
+
+            // User info
+            let infoMessage = `**User Archive**\n`;
+            infoMessage += `- Username: ${user.username}#${user.discriminator}\n`;
+            infoMessage += `- User ID: ${user.id}\n`;
+            infoMessage += `- Bot: ${user.bot}\n`;
+            infoMessage += `- Account Created: ${user.createdAt.toUTCString()}\n`;
+            infoMessage += `- Avatar: Attached\n`;
+
+            if (bannerURL) infoMessage += `- Banner: ${bannerURL}\n`;
+
+            if (member) {
+                const roles = member.roles.cache.filter(r => r.id !== guild.id).map(r => r.name).join(', ') || 'None';
+                const permissions = member.permissions.toArray().join(', ') || 'None';
+                const boostingSince = member.premiumSince ? member.premiumSince.toUTCString() : 'Not boosting';
+                infoMessage += `- Nickname: ${member.nickname || 'None'}\n`;
+                infoMessage += `- Join Date: ${member.joinedAt.toUTCString()}\n`;
+                infoMessage += `- Roles: ${roles}\n`;
+                infoMessage += `- Permissions: ${permissions}\n`;
+                infoMessage += `- Boosting Since: ${boostingSince}\n`;
+            } else {
+                infoMessage += `- Not in server\n`;
+            }
+
+            // Send archive message
+            await thread.send({ content: infoMessage, files: [avatarAttachment] });
+
+            message.reply(`Archived ${user.tag} in thread: ${thread.name}`);
+        } catch (error) {
+            console.error(error);
+            message.reply('An error occurred while archiving the user.');
+        }
+    }
+});
+
+client.login(process.env.TOKEN);
